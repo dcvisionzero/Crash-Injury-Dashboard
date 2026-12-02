@@ -19,7 +19,7 @@
   export let name;
   export let valueCol;
   export let multiple = false;
-  export let columns = undefined;         // [{id,title?,fmt?,align?,downIsGood?,colorscale?,sub?}]
+  export let columns = undefined;         // [{id,title?,fmt?,align?,downIsGood?,deltaColors?,colorscale?,colorText?,sub?}]
                                           // sub: id of a column shown as a small second line
                                           //      under this cell (e.g. a ward under a hexagon)
   export let initialSort = undefined;     // {col,dir}
@@ -101,6 +101,15 @@
     const good = downIsGood ? n < 0 : n > 0;
     return good ? 'delta-good' : 'delta-bad';
   }
+  // Optional per-column delta colors, e.g. deltaColors: { good: '#2166ac', bad: '#b2182b' }
+  // (color-blind-safe blue/red). Zero stays the default text color; a selected row
+  // keeps its white text.
+  function deltaStyle(val, downIsGood, colors) {
+    const n = Number(val);
+    if (!n) return '';
+    const good = downIsGood ? n < 0 : n > 0;
+    return `color:${good ? colors.good : colors.bad};`;
+  }
   function resolveColumns(r) {
     if (columns && columns.length) return columns;
     if (!r || !r.length) return [];
@@ -157,7 +166,8 @@
       out[c.id] = {
         min: c.colorMin ?? Math.min(...vals),
         max: c.colorMax ?? Math.max(...vals),
-        stops: Array.isArray(c.colorscale) ? c.colorscale : DEFAULT_SCALE
+        stops: Array.isArray(c.colorscale) ? c.colorscale : DEFAULT_SCALE,
+        text: c.colorText            // optional fixed text color (default: by contrast)
       };
     }
     return out;
@@ -167,8 +177,8 @@
     if (!range || !Number.isFinite(n) || range.max === range.min) return '';
     const t = Math.min(1, Math.max(0, (n - range.min) / (range.max - range.min)));
     const bg = interpolate(range.stops, t);
-    const fg = contrast(bg, hexToRgb(TEXT_DARK)) < contrast(bg, hexToRgb(TEXT_LIGHT)) + 0.5
-      ? TEXT_LIGHT : TEXT_DARK;
+    const fg = range.text ?? (contrast(bg, hexToRgb(TEXT_DARK)) < contrast(bg, hexToRgb(TEXT_LIGHT)) + 0.5
+      ? TEXT_LIGHT : TEXT_DARK);
     return `background:${rgbToHex(bg)};color:${fg};`;
   }
 </script>
@@ -216,9 +226,11 @@
           >
             {#each cols as c}
               <td
-                class="py-1 pr-3 align-top {c.fmt === 'delta' ? deltaClass(row[c.id], c.downIsGood) : ''}"
+                class="py-1 pr-3 align-top {c.fmt === 'delta' && !c.deltaColors && !c.colorscale ? deltaClass(row[c.id], c.downIsGood) : ''}"
                 style={(isNumericFmt(c.fmt) || c.align === 'right' ? 'text-align:right;' : '')
-                  + (c.colorscale ? colorStyle(row[c.id], ranges[c.id]) : '')}
+                  + (c.colorscale ? colorStyle(row[c.id], ranges[c.id]) : '')
+                  + (c.fmt === 'delta' && c.deltaColors && !$selected.includes(row[valueCol])
+                      ? deltaStyle(row[c.id], c.downIsGood, c.deltaColors) : '')}
               >
                 {fmtCell(row[c.id], c.fmt)}
                 {#if c.sub && row[c.sub] != null && row[c.sub] !== ''}
