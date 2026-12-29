@@ -407,7 +407,12 @@ FROM
       // If first week OR no fatal data → show Last Year
       // Only show YTD when BOTH are false
       const showLastYear = inFirstWeek || noFatalThisYear;
-      return showLastYear ? 'Last Year' : 'Year to Today';
+      // "Last Year" counts back from the last record. Around New Year the last record
+      // can still be in the prior year (reporting lag); then "Year to Today" covers that year.
+      const lastRecordYear = Number(String(last_record?.[0]?.end_date ?? '').slice(0, 4));
+      const dataStillInPriorYear = lastRecordYear > 0 && lastRecordYear < year;
+      if (!showLastYear) return 'Year to Today';
+      return dataStillInPriorYear ? 'Year to Today' : 'Last Year';
     })()
   }
 />

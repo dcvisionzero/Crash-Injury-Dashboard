@@ -746,6 +746,15 @@ fatal_counts AS (
     WHERE c.SEVERITY = 'Fatal'
       AND EXTRACT(YEAR FROM c.REPORTDATE) = EXTRACT(YEAR FROM dr.max_report_date)
 ),
+-- Count Major injuries in the same year
+major_counts AS (
+    SELECT
+        SUM(c.COUNT) AS major_this_year
+    FROM crashes.crashes c
+    CROSS JOIN date_range dr
+    WHERE c.SEVERITY = 'Major'
+      AND EXTRACT(YEAR FROM c.REPORTDATE) = EXTRACT(YEAR FROM dr.max_report_date)
+),
 params AS (
     SELECT
         date_trunc('year', dr.max_report_date) AS current_year_start,
@@ -754,14 +763,18 @@ params AS (
         dr.max_report_date - interval '1 year' AS prior_year_end,
         extract(year FROM dr.max_report_date) AS current_year,
         extract(year FROM dr.max_report_date - interval '1 year') AS year_prior,
-        -- inFirstWeek OR noFatalThisYear
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Fatal crashes yet this year
-                (SELECT fatal_this_year FROM fatal_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    coalesce((SELECT fatal_this_year FROM fatal_counts), 0) = 0
+                    AND
+                    coalesce((SELECT major_this_year FROM major_counts), 0) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -827,6 +840,16 @@ major_counts AS (
       AND EXTRACT(YEAR FROM c.REPORTDATE) =
           EXTRACT(YEAR FROM dr.max_report_date_excl - INTERVAL '1 day')
 ),
+-- Count Fatal crashes in the same year
+fatal_counts AS (
+    SELECT
+        SUM(c.COUNT) AS fatal_this_year
+    FROM crashes.crashes c
+    CROSS JOIN date_range dr
+    WHERE c.SEVERITY = 'Fatal'
+      AND EXTRACT(YEAR FROM c.REPORTDATE) =
+          EXTRACT(YEAR FROM dr.max_report_date_excl - INTERVAL '1 day')
+),
 params AS (
     SELECT
         -- Current period: Jan 1 of the year before the exclusive end
@@ -837,14 +860,18 @@ params AS (
         (dr.max_report_date_excl - INTERVAL '1 year') AS prior_year_end_excl,
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 day') AS current_year,
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 year' - INTERVAL '1 day') AS year_prior,
-        -- inFirstWeek OR noMajorThisYear
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Major injuries yet this year
-                (SELECT major_this_year FROM major_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    coalesce((SELECT fatal_this_year FROM fatal_counts), 0) = 0
+                    AND
+                    coalesce((SELECT major_this_year FROM major_counts), 0) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -999,12 +1026,17 @@ echartsOptions={{animation: false}}
           const [year, month, day] = todayStr.split('-').map(Number);
           // First week of the year = Jan 1–9 (ET)
           const inFirstWeek = (month === 1 && day <= 9);
-          // Fatal count from fatal count query
+          // Fatal and Major counts for the current year
           const noFatalThisYear = (has_fatal[0].f_count === 0);
-          // If first week OR no fatal data → show Last Year
-          // Only show YTD when BOTH are false
-          const showLastYear = inFirstWeek || noFatalThisYear;
-          return showLastYear ? 'Last Year' : 'Year to Today';
+          const noMajorThisYear = (has_major[0].m_count === 0);
+          // If first week OR (no fatal AND no major) → show Last Year
+          const showLastYear = inFirstWeek || (noFatalThisYear && noMajorThisYear);
+          // "Last Year" counts back from the last record. Around New Year the last record
+          // can still be in the prior year (reporting lag); then "Year to Today" covers that year.
+          const lastRecordYear = Number(String(last_record?.[0]?.end_date ?? '').slice(0, 4));
+          const dataStillInPriorYear = lastRecordYear > 0 && lastRecordYear < year;
+          if (!showLastYear) return 'Year to Today';
+          return dataStillInPriorYear ? 'Year to Today' : 'Last Year';
         })()
       }
       description="By default, there is a two-day lag after the latest update"
@@ -1110,12 +1142,17 @@ echartsOptions={{animation: false}}
           const [year, month, day] = todayStr.split('-').map(Number);
           // First week of the year = Jan 1–9 (ET)
           const inFirstWeek = (month === 1 && day <= 9);
-          // Fatal count from fatal count query
+          // Fatal and Major counts for the current year
           const noFatalThisYear = (has_fatal[0].f_count === 0);
-          // If first week OR no fatal data → show Last Year
-          // Only show YTD when BOTH are false
-          const showLastYear = inFirstWeek || noFatalThisYear;
-          return showLastYear ? 'Last Year' : 'Year to Today';
+          const noMajorThisYear = (has_major[0].m_count === 0);
+          // If first week OR (no fatal AND no major) → show Last Year
+          const showLastYear = inFirstWeek || (noFatalThisYear && noMajorThisYear);
+          // "Last Year" counts back from the last record. Around New Year the last record
+          // can still be in the prior year (reporting lag); then "Year to Today" covers that year.
+          const lastRecordYear = Number(String(last_record?.[0]?.end_date ?? '').slice(0, 4));
+          const dataStillInPriorYear = lastRecordYear > 0 && lastRecordYear < year;
+          if (!showLastYear) return 'Year to Today';
+          return dataStillInPriorYear ? 'Year to Today' : 'Last Year';
         })()
       }
       description="By default, there is a two-day lag after the latest update"

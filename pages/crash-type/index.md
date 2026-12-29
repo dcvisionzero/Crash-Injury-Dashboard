@@ -234,7 +234,12 @@ defaultValue={
     const todayStr = fmt.format(new Date());
     const [year, month, day] = todayStr.split('-').map(Number);
     const inFirstWeek = (month === 1 && day <= 9);
-    return inFirstWeek ? 'Last Year' : 'Year to Today';
+    // "Last Year" counts back from the last record. Around New Year the last record
+    // can still be in the prior year (reporting lag); then "Year to Today" covers that year.
+    const lastRecordYear = Number(String(last_record?.[0]?.end_date ?? '').slice(0, 4));
+    const dataStillInPriorYear = lastRecordYear > 0 && lastRecordYear < year;
+    if (!inFirstWeek) return 'Year to Today';
+    return dataStillInPriorYear ? 'Year to Today' : 'Last Year';
   })()
 }
 description="By default, there is a two-day lag after the latest update"

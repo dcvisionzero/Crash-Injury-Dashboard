@@ -1493,16 +1493,18 @@ params AS (
         -- Year labels
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 day') AS current_year,
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 year' - INTERVAL '1 day') AS year_prior,
-        -- inFirstWeek OR (fatal=0 OR major=0)
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Fatal OR no Major crashes yet this year
-                (SELECT fatal_this_year FROM severity_counts) = 0
-                OR
-                (SELECT major_this_year FROM severity_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    (SELECT fatal_this_year FROM severity_counts) = 0
+                    AND
+                    (SELECT major_this_year FROM severity_counts) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -1587,16 +1589,18 @@ params AS (
         dr.max_report_date_excl AS current_year_end_excl,
         -- Year label for current year
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 day') AS current_year,
-        -- inFirstWeek OR (fatal=0 OR major=0)
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Fatal OR no Major crashes yet this year
-                (SELECT fatal_this_year FROM severity_counts) = 0
-                OR
-                (SELECT major_this_year FROM severity_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    (SELECT fatal_this_year FROM severity_counts) = 0
+                    AND
+                    (SELECT major_this_year FROM severity_counts) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -1717,16 +1721,18 @@ params AS (
         -- Year labels
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 day') AS current_year,
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 year' - INTERVAL '1 day') AS year_prior,
-        -- inFirstWeek OR (fatal=0 OR major=0)
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Fatal OR no Major crashes yet this year
-                (SELECT fatal_this_year FROM severity_counts) = 0
-                OR
-                (SELECT major_this_year FROM severity_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    (SELECT fatal_this_year FROM severity_counts) = 0
+                    AND
+                    (SELECT major_this_year FROM severity_counts) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -1810,16 +1816,18 @@ params AS (
         dr.max_report_date_excl AS current_year_end_excl,
         -- Year label for current year
         extract(year FROM dr.max_report_date_excl - INTERVAL '1 day') AS current_year,
-        -- inFirstWeek OR (fatal=0 OR major=0)
+        -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
                 -- First week of data: Jan 1–9
                 (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
                 OR
-                -- Fallback: no Fatal OR no Major crashes yet this year
-                (SELECT fatal_this_year FROM severity_counts) = 0
-                OR
-                (SELECT major_this_year FROM severity_counts) = 0
+                -- Fallback: no Fatal AND no Major crashes yet this year
+                (
+                    (SELECT fatal_this_year FROM severity_counts) = 0
+                    AND
+                    (SELECT major_this_year FROM severity_counts) = 0
+                )
             )
             THEN TRUE
             ELSE FALSE
@@ -1981,7 +1989,12 @@ defaultValue={
     const [year, month, day] = todayStr.split('-').map(Number);
     // First week of the year = Jan 1–9 (ET)
     const inFirstWeek = (month === 1 && day <= 9);
-    return inFirstWeek ? 'Last Year' : 'Year to Today';
+    // "Last Year" counts back from the last record. Around New Year the last record
+    // can still be in the prior year (reporting lag); then "Year to Today" covers that year.
+    const lastRecordYear = Number(String(last_record?.[0]?.end_date ?? '').slice(0, 4));
+    const dataStillInPriorYear = lastRecordYear > 0 && lastRecordYear < year;
+    if (!inFirstWeek) return 'Year to Today';
+    return dataStillInPriorYear ? 'Year to Today' : 'Last Year';
   })()
 }
 description="By default, there is a two-day lag after the latest update"
@@ -1998,7 +2011,7 @@ defaultValue={
     const today = new Date();
     const day = today.getDate();
     const notInFirstWeek = (day > 9);
-    const noMajorFatal = (has_fatal[0].f_count === 0 || has_major[0].m_count === 0);
+    const noMajorFatal = (has_fatal[0].f_count === 0 && has_major[0].m_count === 0);
     const shouldIncludeMinor = notInFirstWeek && noMajorFatal;
     return shouldIncludeMinor
       ? ['Fatal', 'Major', 'Minor']
@@ -2103,7 +2116,7 @@ defaultValue={
         <Alert status="positive">
           <div markdown style="font-size: 14px;">
 
-            Since Mayor Bowser launched Vision Zero in 2015, the District has transformed how we design and use our streets, strengthening laws, expanding education, redesigning roads and intersections, lowering speed limits, and increasing enforcement to make travel safer for everyone. Learn more: [Progress Timeline](/Progress/).
+            Since the launch of Vision Zero in 2015, the District has transformed how we design and use our streets, strengthening laws, expanding education, redesigning roads and intersections, lowering speed limits, and increasing enforcement to make travel safer for everyone. Learn more: [Progress Timeline](/Progress/).
 
           </div>
         </Alert>
@@ -2189,7 +2202,7 @@ defaultValue={
         <Alert status="positive">
           <div markdown style="font-size: 14px;">
 
-            Since Mayor Bowser launched Vision Zero in 2015, the District has transformed how we design and use our streets, strengthening laws, expanding education, redesigning roads and intersections, lowering speed limits, and increasing enforcement to make travel safer for everyone. [Progress Timeline](/Progress/).
+            Since the launch of Vision Zero in 2015, the District has transformed how we design and use our streets, strengthening laws, expanding education, redesigning roads and intersections, lowering speed limits, and increasing enforcement to make travel safer for everyone. [Progress Timeline](/Progress/).
 
           </div>
         </Alert>
