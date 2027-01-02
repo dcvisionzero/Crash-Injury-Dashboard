@@ -156,10 +156,10 @@ WITH date_range AS (
             -- First week of any year → freeze to last year's final date
             WHEN extract(month FROM current_date) = 1
              AND extract(day FROM current_date) <= 9
-            THEN (date_trunc('year', current_date) - INTERVAL '1 day')::DATE
+            THEN LEAST((date_trunc('year', current_date) - INTERVAL '1 day')::DATE, MAX(LAST_RECORD)::DATE + 1)
             -- Normal freeze logic: yesterday unless data is already current
             WHEN MAX(LAST_RECORD)::date = (current_date - INTERVAL '1 day')
-                THEN MAX(LAST_RECORD)::date + INTERVAL '1 day'
+                THEN MAX(LAST_RECORD)::date
             ELSE MAX(LAST_RECORD)::date + INTERVAL '1 day'
         END AS max_report_date
     FROM crashes.crashes
@@ -184,8 +184,9 @@ params AS (
         -- inFirstWeek OR noFatalThisYear
         CASE
             WHEN (
-                -- First week of data: Jan 1–9
-                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
+                -- Jan 1–9, once the records reach Dec 31
+                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9
+                 AND (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE >= date_trunc('year', current_date) - INTERVAL '1 day')
                 OR
                 -- Fallback: no Fatal crashes yet this year
                 (SELECT fatal_this_year FROM fatal_counts) = 0
@@ -197,15 +198,15 @@ params AS (
 ),
 yearly_counts AS (
     SELECT
-        SUM(CASE WHEN cr.REPORTDATE BETWEEN p.current_year_start AND p.current_year_end
+        SUM(CASE WHEN cr.REPORTDATE >= p.current_year_start AND cr.REPORTDATE < p.current_year_end + INTERVAL '1 day'
                  THEN cr.COUNT ELSE 0 END) AS current_year_sum,
-        SUM(CASE WHEN cr.REPORTDATE BETWEEN p.prior_year_start AND p.prior_year_end
+        SUM(CASE WHEN cr.REPORTDATE >= p.prior_year_start AND cr.REPORTDATE < p.prior_year_end + INTERVAL '1 day'
                  THEN cr.COUNT ELSE 0 END) AS prior_year_sum
     FROM crashes.crashes AS cr
     CROSS JOIN params p
     WHERE cr.SEVERITY = 'Fatal'
       AND cr.REPORTDATE >= p.prior_year_start
-      AND cr.REPORTDATE <= p.current_year_end
+      AND cr.REPORTDATE <  p.current_year_end + INTERVAL '1 day'
 )
 SELECT
     'Fatal' AS severity,
@@ -357,18 +358,19 @@ FROM
           });
           // Parse YYYY-MM-DD string explicitly
           const [year, month, day] = last_record[0].end_date.split('-').map(Number);
-          const recordDate = new Date(year, month - 1, day);
+          const recordDate = new Date(year, month - 1, day, 12);  // noon, so the time zone can't shift the day
           // Compute yesterday
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const recordStr = fmt.format(recordDate);
           const yesterdayStr = fmt.format(yesterday);
-          if (recordStr === yesterdayStr) {
-            // If record date is yesterday, just return it
+          if (recordStr === yesterdayStr || recordStr.endsWith('-12-31')) {
+            // Already yesterday, or Dec 31 (don't cross into the new year): keep it
             return recordStr;
           } else {
-            // Otherwise add one day
-            const plusOne = new Date(year, month - 1, day + 1);
+            // Otherwise add one day: fatalities are logged by hand within a day,
+            // while the injury records lag two
+            const plusOne = new Date(year, month - 1, day + 1, 12);
             return fmt.format(plusOne);
           }
         })()

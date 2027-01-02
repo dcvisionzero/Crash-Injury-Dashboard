@@ -2,16 +2,19 @@
 title: Fatalities and Major Injuries Rundown
 queries:
    - last_record: last_record.sql
+   - year_end: year_end.sql
    - age_range: age_range.sql
    - has_fatal: has_fatal.sql
    - has_major: has_major.sql
 sidebar_link: false
 ---
-{#if yoy_text_fatal[0].is_first_week}
+{#if year_end[0].show_heading}
   <span style="font-size: 1.4rem; font-weight: 700;">
-    <Value data={yoy_text_fatal} column="current_year" fmt="####"/> Year-End
+    {year_end[0].year} Year-End (Preliminary)
   </span>
-{:else}
+  <Note>
+    Some crash reports arrive late, so these numbers may still change.
+  </Note>
 {/if}
  
 <ul class="markdown">
@@ -140,7 +143,7 @@ WITH
          AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM start_date)::VARCHAR
         -- Current YTD → "YYYY YTD"
-        WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
         -- Default formatted range
@@ -238,7 +241,7 @@ WITH
          AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
         -- Prior YTD → "YYYY YTD"
-        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
         -- Default formatted range
@@ -292,7 +295,7 @@ WITH
                  AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM start_date)::VARCHAR
                 -- Current YTD → "YYYY YTD"
-                WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -385,7 +388,7 @@ WITH
                  AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
                 -- Prior YTD → "YYYY YTD"
-                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -438,7 +441,7 @@ WITH
          AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM start_date)::VARCHAR
         -- Current YTD → "YYYY YTD"
-        WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range_mi.end}'::DATE = end_date - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
         -- Default formatted range
@@ -537,7 +540,7 @@ WITH
          AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
         -- Prior YTD → "YYYY YTD"
-        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range_mi.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
         -- Default formatted range
@@ -596,7 +599,7 @@ WITH
                  AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM start_date)::VARCHAR
                 -- Current YTD → "YYYY YTD"
-                WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range_mi.end}'::DATE = end_date - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -691,7 +694,7 @@ WITH
                  AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
                 -- Prior YTD → "YYYY YTD"
-                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range_mi.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -729,10 +732,10 @@ WITH date_range AS (
             -- First week of any year → freeze to last year's final date
             WHEN extract(month FROM current_date) = 1
              AND extract(day FROM current_date) <= 9
-            THEN (date_trunc('year', current_date) - INTERVAL '1 day')::DATE
+            THEN LEAST((date_trunc('year', current_date) - INTERVAL '1 day')::DATE, MAX(LAST_RECORD)::DATE + 1)
             -- Normal freeze logic: yesterday unless data is already current
             WHEN MAX(LAST_RECORD)::date = (current_date - INTERVAL '1 day')
-                THEN MAX(LAST_RECORD)::date + INTERVAL '1 day'
+                THEN MAX(LAST_RECORD)::date
             ELSE MAX(LAST_RECORD)::date + INTERVAL '1 day'
         END AS max_report_date
     FROM crashes.crashes
@@ -766,8 +769,9 @@ params AS (
         -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
-                -- First week of data: Jan 1–9
-                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
+                -- Jan 1–9, once the records reach Dec 31
+                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9
+                 AND (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE >= date_trunc('year', current_date) - INTERVAL '1 day')
                 OR
                 -- Fallback: no Fatal AND no Major crashes yet this year
                 (
@@ -783,15 +787,15 @@ params AS (
 ),
 yearly_counts AS (
     SELECT
-        SUM(CASE WHEN cr.REPORTDATE BETWEEN p.current_year_start AND p.current_year_end
+        SUM(CASE WHEN cr.REPORTDATE >= p.current_year_start AND cr.REPORTDATE < p.current_year_end + INTERVAL '1 day'
                  THEN cr.COUNT ELSE 0 END) AS current_year_sum,
-        SUM(CASE WHEN cr.REPORTDATE BETWEEN p.prior_year_start AND p.prior_year_end
+        SUM(CASE WHEN cr.REPORTDATE >= p.prior_year_start AND cr.REPORTDATE < p.prior_year_end + INTERVAL '1 day'
                  THEN cr.COUNT ELSE 0 END) AS prior_year_sum
     FROM crashes.crashes AS cr
     CROSS JOIN params p
     WHERE cr.SEVERITY = 'Fatal'
       AND cr.REPORTDATE >= p.prior_year_start
-      AND cr.REPORTDATE <= p.current_year_end
+      AND cr.REPORTDATE <  p.current_year_end + INTERVAL '1 day'
 )
 SELECT
     'Fatal' AS severity,
@@ -824,7 +828,7 @@ WITH date_range AS (
             -- During Jan 1–9, freeze exclusive end to Jan 1 of current year
             WHEN extract(month FROM current_date) = 1
              AND extract(day FROM current_date) <= 9
-            THEN date_trunc('year', current_date)
+            THEN LEAST(date_trunc('year', current_date), MAX(LAST_RECORD)::DATE + INTERVAL '1 day')
             -- Otherwise: exclusive end = max(REPORTDATE)+1
             ELSE MAX(LAST_RECORD)::DATE + INTERVAL '1 day'
         END AS max_report_date_excl
@@ -863,8 +867,9 @@ params AS (
         -- inFirstWeek OR (fatal=0 AND major=0)
         CASE
             WHEN (
-                -- First week of data: Jan 1–9
-                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9)
+                -- Jan 1–9, once the records reach Dec 31
+                (extract(month FROM current_date) = 1 AND extract(day FROM current_date) <= 9
+                 AND (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE >= date_trunc('year', current_date) - INTERVAL '1 day')
                 OR
                 -- Fallback: no Fatal AND no Major crashes yet this year
                 (
@@ -981,18 +986,19 @@ echartsOptions={{animation: false}}
               });
               // Parse YYYY-MM-DD string explicitly
               const [year, month, day] = last_record[0].end_date.split('-').map(Number);
-              const recordDate = new Date(year, month - 1, day);
+              const recordDate = new Date(year, month - 1, day, 12);  // noon, so the time zone can't shift the day
               // Compute yesterday
               const yesterday = new Date();
               yesterday.setDate(yesterday.getDate() - 1);
               const recordStr = fmt.format(recordDate);
               const yesterdayStr = fmt.format(yesterday);
-              if (recordStr === yesterdayStr) {
-                // If record date is yesterday, just return it
+              if (recordStr === yesterdayStr || recordStr.endsWith('-12-31')) {
+                // Already yesterday, or Dec 31 (don't cross into the new year): keep it
                 return recordStr;
               } else {
-                // Otherwise add one day
-                const plusOne = new Date(year, month - 1, day + 1);
+                // Otherwise add one day: fatalities are logged by hand within a day,
+                // while the injury records lag two
+                const plusOne = new Date(year, month - 1, day + 1, 12);
                 return fmt.format(plusOne);
               }
             })()

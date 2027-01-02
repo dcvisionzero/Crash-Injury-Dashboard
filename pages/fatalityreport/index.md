@@ -3,15 +3,18 @@ title: Traffic Fatalities
 queries:
    - fatality: fatality.sql
    - last_record: last_record.sql
+   - year_end: year_end.sql
    - age_range: age_range.sql
    - has_fatal: has_fatal.sql   
 sidebar_link: false
 ---
-{#if hin_rate[0].is_first_week}
+{#if year_end[0].show_heading}
   <span style="font-size: 1.4rem; font-weight: 700;">
-    <Value data={hin_rate} column="period"/> Year-End
+    {year_end[0].year} Year-End (Preliminary)
   </span>
-{:else}
+  <Note>
+    Some crash reports arrive late, so these numbers may still change.
+  </Note>
 {/if}
 
 ```sql fatality_with_link
@@ -297,7 +300,7 @@ date_info AS (
       WHEN start_date = DATE_TRUNC('year', start_date)
        AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
       THEN EXTRACT(YEAR FROM start_date)::VARCHAR
-      WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+      WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
        AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
       THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
       ELSE
@@ -319,7 +322,7 @@ prior_date_label AS (
       WHEN prior_start_date = DATE_TRUNC('year', prior_start_date)
        AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
       THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
-      WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+      WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
        AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
       THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
       ELSE
@@ -390,18 +393,8 @@ prior_total AS (
         (SELECT start_date FROM prior_window)
     AND (SELECT end_date   FROM prior_window)
     AND AGE BETWEEN (SELECT min_age FROM age_bounds) AND (SELECT max_age FROM age_bounds)
-),
--- 7) Add first-week flag
-first_week_flag AS (
-  SELECT
-    CASE
-      WHEN extract(month FROM current_date) = 1
-       AND extract(day   FROM current_date) <= 7
-      THEN TRUE
-      ELSE FALSE
-    END AS is_first_week
 )
--- 8) Final output
+-- 7) Final output
 SELECT
   1 AS period_sort,
   (SELECT date_range_label FROM date_info) AS period,
@@ -410,8 +403,7 @@ SELECT
   CASE 
     WHEN ct.total_injuries = 0 THEN NULL
     ELSE ch.injuries_in_hin * 1.0 / ct.total_injuries
-  END AS proportion_hin,
-  (SELECT is_first_week FROM first_week_flag) AS is_first_week
+  END AS proportion_hin
 FROM current_hin AS ch
 CROSS JOIN current_total AS ct
 UNION ALL
@@ -423,8 +415,7 @@ SELECT
   CASE 
     WHEN pt.total_injuries_prior = 0 THEN NULL
     ELSE ph.injuries_in_hin_prior * 1.0 / pt.total_injuries_prior
-  END AS proportion_hin,
-  (SELECT is_first_week FROM first_week_flag) AS is_first_week
+  END AS proportion_hin
 FROM prior_hin AS ph
 CROSS JOIN prior_total AS pt
 ORDER BY period_sort;
@@ -682,18 +673,19 @@ FROM
           });
           // Parse YYYY-MM-DD string explicitly
           const [year, month, day] = last_record[0].end_date.split('-').map(Number);
-          const recordDate = new Date(year, month - 1, day);
+          const recordDate = new Date(year, month - 1, day, 12);  // noon, so the time zone can't shift the day
           // Compute yesterday
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const recordStr = fmt.format(recordDate);
           const yesterdayStr = fmt.format(yesterday);
-          if (recordStr === yesterdayStr) {
-            // If record date is yesterday, just return it
+          if (recordStr === yesterdayStr || recordStr.endsWith('-12-31')) {
+            // Already yesterday, or Dec 31 (don't cross into the new year): keep it
             return recordStr;
           } else {
-            // Otherwise add one day
-            const plusOne = new Date(year, month - 1, day + 1);
+            // Otherwise add one day: fatalities are logged by hand within a day,
+            // while the injury records lag two
+            const plusOne = new Date(year, month - 1, day + 1, 12);
             return fmt.format(plusOne);
           }
         })()

@@ -94,7 +94,7 @@ WITH
                 THEN EXTRACT(YEAR FROM start_date)::VARCHAR
 
                 -- Current YTD → "YYYY YTD"
-                WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                 AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
 
@@ -198,7 +198,7 @@ WITH
                 THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
 
                 -- Prior YTD → "YYYY YTD"
-                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                 AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
 

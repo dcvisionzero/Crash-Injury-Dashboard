@@ -252,7 +252,7 @@ WITH
       CASE
         WHEN is_full_year = 1
           THEN CAST(EXTRACT(YEAR FROM start_date) AS VARCHAR)
-        WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
           THEN CAST(EXTRACT(YEAR FROM (end_date - INTERVAL '1 day')) AS VARCHAR) || ' YTD'
         ELSE strftime(start_date, '%m/%d/%y')
@@ -490,7 +490,7 @@ date_info AS (
          AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM start_date)::VARCHAR
         -- Current YTD → "YYYY YTD"
-        WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
         -- Default formatted range

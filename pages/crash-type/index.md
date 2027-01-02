@@ -41,7 +41,7 @@ SELECT
          AND '${inputs.date_range.end}'::DATE   = DATE_TRUNC('year', '${inputs.date_range.start}'::DATE) + INTERVAL '1 year' - INTERVAL '1 day'
         THEN 'in ' || EXTRACT(YEAR FROM '${inputs.date_range.start}'::DATE)::VARCHAR
         -- Current year through the latest data -> "in 2026 YTD"
-        WHEN '${inputs.date_range.start}'::DATE = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN '${inputs.date_range.start}'::DATE = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE  >= (SELECT MAX(LAST_RECORD)::DATE FROM crashes.crashes)
         THEN 'in ' || EXTRACT(YEAR FROM '${inputs.date_range.start}'::DATE)::VARCHAR || ' YTD'
         -- Otherwise -> "between MM/DD/YY and MM/DD/YY"

@@ -105,18 +105,19 @@ FROM
           });
           // Parse YYYY-MM-DD string explicitly
           const [year, month, day] = last_record[0].end_date.split('-').map(Number);
-          const recordDate = new Date(year, month - 1, day);
+          const recordDate = new Date(year, month - 1, day, 12);  // noon, so the time zone can't shift the day
           // Compute yesterday
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           const recordStr = fmt.format(recordDate);
           const yesterdayStr = fmt.format(yesterday);
-          if (recordStr === yesterdayStr) {
-            // If record date is yesterday, just return it
+          if (recordStr === yesterdayStr || recordStr.endsWith('-12-31')) {
+            // Already yesterday, or Dec 31 (don't cross into the new year): keep it
             return recordStr;
           } else {
-            // Otherwise add one day
-            const plusOne = new Date(year, month - 1, day + 1);
+            // Otherwise add one day: fatalities are logged by hand within a day,
+            // while the injury records lag two
+            const plusOne = new Date(year, month - 1, day + 1, 12);
             return fmt.format(plusOne);
           }
         })()

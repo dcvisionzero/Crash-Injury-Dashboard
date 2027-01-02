@@ -66,7 +66,7 @@ WITH
          AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM start_date)::VARCHAR
         -- Current YTD → "YYYY YTD"
-        WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
         -- Default formatted range
@@ -160,7 +160,7 @@ WITH
          AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
         THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
         -- Prior YTD → "YYYY YTD"
-        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
         THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
         -- Default formatted range
@@ -220,7 +220,7 @@ WITH
                 THEN EXTRACT(YEAR FROM start_date)::VARCHAR
 
                 -- Current YTD → "YYYY YTD"
-                WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
 
@@ -311,7 +311,7 @@ WITH
                  AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
                 -- Prior YTD → "YYYY YTD"
-                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -379,7 +379,7 @@ date_info AS (
          AND r.end_date   = DATE_TRUNC('year', r.start_date) + INTERVAL '1 year'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM r.start_date) AS VARCHAR), 2)
         -- YTD → 'YY YTD
-        WHEN r.start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN r.start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = r.end_date - INTERVAL '1 day'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM (r.end_date - INTERVAL '1 day')) AS VARCHAR), 2) || ' YTD'
         -- Otherwise → mm/dd/yy–mm/dd/yy
@@ -570,7 +570,7 @@ date_info AS (
         WHEN r.start_date = DATE_TRUNC('year', r.start_date)
          AND r.end_date   = DATE_TRUNC('year', r.start_date) + INTERVAL '1 year'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM r.start_date) AS VARCHAR), 2)
-        WHEN r.start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN r.start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = r.end_date - INTERVAL '1 day'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM (r.end_date - INTERVAL '1 day')) AS VARCHAR), 2) || ' YTD'
         ELSE strftime(r.start_date, '%m/%d/%y') || '-' || strftime(r.end_date - INTERVAL '1 day', '%m/%d/%y')
@@ -780,7 +780,7 @@ WITH
              AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
             THEN EXTRACT(YEAR FROM start_date)::VARCHAR
             -- Current YTD → "YYYY YTD"
-            WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+            WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
              AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
             THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
             -- Default formatted range
@@ -873,7 +873,7 @@ WITH
              AND prior_end_date   = DATE_TRUNC('year', prior_start_date) + INTERVAL '1 year'
             THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
             -- Prior YTD → "YYYY YTD"
-            WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+            WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
              AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
             THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
             -- Default formatted range
@@ -939,7 +939,7 @@ date_info AS (
         WHEN r.start_date = DATE_TRUNC('year', r.start_date)
          AND r.end_date   = DATE_TRUNC('year', r.start_date) + INTERVAL '1 year'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM r.start_date) AS VARCHAR), 2)
-        WHEN r.start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN r.start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = r.end_date - INTERVAL '1 day'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM (r.end_date - INTERVAL '1 day')) AS VARCHAR), 2) || ' YTD'
         ELSE strftime(r.start_date, '%m/%d/%y') || '-' || strftime(r.end_date - INTERVAL '1 day', '%m/%d/%y')
@@ -1137,7 +1137,7 @@ WITH
                  AND end_date   = DATE_TRUNC('year', start_date) + INTERVAL '1 year'
                 THEN EXTRACT(YEAR FROM start_date)::VARCHAR
                 -- Current YTD → "YYYY YTD"
-                WHEN start_date = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = end_date - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM (end_date - INTERVAL '1 day'))::VARCHAR || ' YTD'
                 -- Default formatted range
@@ -1233,7 +1233,7 @@ WITH
                 THEN EXTRACT(YEAR FROM prior_start_date)::VARCHAR
 
                 -- Prior YTD → "YYYY YTD"
-                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', CURRENT_DATE)
+                WHEN (SELECT start_date FROM date_info) = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
                  AND '${inputs.date_range.end}'::DATE = (SELECT end_date FROM date_info) - INTERVAL '1 day'
                 THEN EXTRACT(YEAR FROM prior_end_date)::VARCHAR || ' YTD'
 
@@ -1302,7 +1302,7 @@ date_info AS (
          AND r.end_date   = DATE_TRUNC('year', r.start_date) + INTERVAL '1 year'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM r.start_date) AS VARCHAR), 2)
         -- YTD → 'YY YTD
-        WHEN r.start_date = DATE_TRUNC('year', CURRENT_DATE)
+        WHEN r.start_date = DATE_TRUNC('year', (SELECT MAX(LAST_RECORD) FROM crashes.crashes)::DATE)
          AND '${inputs.date_range.end}'::DATE = r.end_date - INTERVAL '1 day'
         THEN '''' || RIGHT(CAST(EXTRACT(YEAR FROM (r.end_date - INTERVAL '1 day')) AS VARCHAR), 2) || ' YTD'
         -- Otherwise → mm/dd/yy–mm/dd/yy
@@ -1466,7 +1466,7 @@ WITH date_range AS (
             -- Jan 1–9 freeze: exclusive end = Jan 1 of current year
             WHEN extract(month FROM current_date) = 1
              AND extract(day   FROM current_date) <= 9
-            THEN date_trunc('year', current_date)
+            THEN LEAST(date_trunc('year', current_date), MAX(LAST_RECORD)::DATE + INTERVAL '1 day')
             -- Otherwise: exclusive end = max(REPORTDATE) + 1 day
             ELSE MAX(LAST_RECORD)::DATE + INTERVAL '1 day'
         END AS max_report_date_excl
@@ -1566,7 +1566,7 @@ WITH date_range AS (
             -- Freeze exclusive end to Jan 1 during Jan 1–9
             WHEN extract(month FROM current_date) = 1
              AND extract(day   FROM current_date) <= 9
-            THEN date_trunc('year', current_date)
+            THEN LEAST(date_trunc('year', current_date), MAX(LAST_RECORD)::DATE + INTERVAL '1 day')
             -- Otherwise: exclusive end = max(REPORTDATE) + 1 day
             ELSE MAX(LAST_RECORD)::DATE + INTERVAL '1 day'
         END AS max_report_date_excl
@@ -1694,7 +1694,7 @@ WITH date_range AS (
             -- During Jan 1–9, freeze exclusive end to Jan 1 of current year
             WHEN extract(month FROM current_date) = 1
              AND extract(day   FROM current_date) <= 9
-            THEN date_trunc('year', current_date)
+            THEN LEAST(date_trunc('year', current_date), MAX(LAST_RECORD)::DATE + INTERVAL '1 day')
             -- Otherwise: exclusive end = max(REPORTDATE) + 1 day
             ELSE MAX(LAST_RECORD)::DATE + INTERVAL '1 day'
         END AS max_report_date_excl
@@ -1793,7 +1793,7 @@ WITH date_range AS (
             -- Freeze exclusive end to Jan 1 during Jan 1–9
             WHEN extract(month FROM current_date) = 1
              AND extract(day   FROM current_date) <= 9
-            THEN date_trunc('year', current_date)
+            THEN LEAST(date_trunc('year', current_date), MAX(LAST_RECORD)::DATE + INTERVAL '1 day')
             -- Otherwise: exclusive end = max(REPORTDATE) + 1 day
             ELSE MAX(LAST_RECORD)::DATE + INTERVAL '1 day'
         END AS max_report_date_excl
